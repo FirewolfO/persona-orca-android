@@ -43,6 +43,8 @@ dependencies {
     testImplementation("androidx.compose.ui:ui-test-manifest")
     testImplementation("org.robolectric:robolectric:4.17")
     testImplementation("androidx.test.ext:junit:1.3.0")
+    // API 37 removed the hidden InputManager.getInstance method used by Espresso 3.7.
+    testImplementation("androidx.test.espresso:espresso-core:3.8.0-alpha04")
     testImplementation(project(":core:hub"))
     testImplementation(project(":core:data"))
 }

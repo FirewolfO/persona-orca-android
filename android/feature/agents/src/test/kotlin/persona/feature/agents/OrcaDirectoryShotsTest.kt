@@ -14,7 +14,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import java.io.File
@@ -67,14 +67,14 @@ class OrcaDirectoryShotsTest {
         val out = File("build/orca-directory-shots").also { it.mkdirs() }
         for (night in listOf(false, true)) {
             rule.runOnIdle { dark = night }
-            rule.onNodeWithText("Draft").assertIsDisplayed()
+            rule.onNodeWithContentDescription("Draft", substring = true).assertIsDisplayed()
             val image = rule.onNodeWithTag("tree").captureToImage().asAndroidBitmap()
             val file = if (night) "dark.png" else "light.png"
             out.resolve(file).outputStream().use { assertTrue(image.compress(Bitmap.CompressFormat.PNG, 100, it)) }
-            rule.onNodeWithText("Stories").performClick()
-            rule.onNodeWithText("Draft").assertDoesNotExist()
-            rule.onNodeWithText("Notes").assertIsDisplayed()
-            rule.onNodeWithText("Stories").performClick()
+            rule.onNodeWithContentDescription("Stories", substring = true).performClick()
+            rule.onNodeWithContentDescription("Draft", substring = true).assertDoesNotExist()
+            rule.onNodeWithContentDescription("Notes", substring = true).assertIsDisplayed()
+            rule.onNodeWithContentDescription("Stories", substring = true).performClick()
         }
     }
 }
