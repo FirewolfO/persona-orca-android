@@ -129,6 +129,11 @@ func AgentOfCmd(argv []string) string {
 // an agy in an Orca terminal was no agent pane, so its conversation had no pane to go to and every message to it was
 // refused (#16531). Tern and Rex keep AgentOfCmd as it is.
 func AgentOfCmdWithAgy(argv []string) string {
+	// The native npm launcher on macOS can retain its packaged .exe name in ps.
+	// Match only Claude Code's executable, not arbitrary programs named claude.exe.
+	if len(argv) > 0 && strings.HasSuffix(argv[0], "/@anthropic-ai/claude-code/bin/claude.exe") {
+		return "claude"
+	}
 	if k := AgentOfCmd(argv); k != "" {
 		return k
 	}

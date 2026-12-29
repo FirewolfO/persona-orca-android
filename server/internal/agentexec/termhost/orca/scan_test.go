@@ -94,3 +94,23 @@ func TestParseEtime(t *testing.T) {
 		}
 	}
 }
+
+func TestOrcaNativeClaudeNpmExecutable(t *testing.T) {
+	const binary = "/opt/lib/node_modules/@anthropic-ai/claude-code/bin/claude.exe"
+	ps := strings.Join([]string{
+		"101 S+ 01:10 " + binary + " --resume example",
+		"102 S+ 01:12 " + binary,
+		"103 T+ 01:00 " + binary,
+		"104 S  01:00 " + binary,
+		"105 S+ 01:00 /opt/bin/claude.exe",
+		"106 S+ 01:00 /bin/sh " + binary,
+		"107 S+ 01:00 " + binary + ".old",
+	}, "\n")
+	got := ParsePSArgs(ps, time.Now())
+	if len(got) != 2 || got[101].agent != "claude" || got[102].agent != "claude" {
+		t.Errorf("expected only the two foreground Claude processes, got %v", got)
+	}
+	if AgentOfCmd([]string{binary}) != "" {
+		t.Error("the Orca scan must not change other hosts")
+	}
+}
