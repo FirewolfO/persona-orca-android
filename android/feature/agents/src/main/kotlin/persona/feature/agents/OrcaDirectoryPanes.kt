@@ -150,11 +150,12 @@ private fun OrcaTerminalSheet(
     }
     val terminal = stringResource(R.string.agents_source_terminal)
     val placement = rememberSecondaryPlacement(SecondaryPlacementRegion.AgentsDirectory)
-    val actions = placement.menu(buildList {
+    val actions = placement.menu<JActionSheetEntry>(buildList {
         terminals.forEachIndexed { i, tab ->
             val label = tab.label.ifBlank { tab.program.ifBlank { terminal } }
-            val text = listOf(label, tab.program).filter(String::isNotBlank).distinct().joinToString(" · ")
-            add(placement.bind(DirectoryTerminalHistory, JAction("${i + 1}. $text", PersonaIcons.terminal) { select(tab.route) }))
+            val program = tab.program.takeIf { it.isNotBlank() && it != label }
+            add(placement.bind(DirectoryTerminalHistory,
+                JActionSheetEntry.Detail("${i + 1}. $label", program, PersonaIcons.terminal) { select(tab.route) }))
         }
         if (retry != null && read != OrcaPaneRead.Loading && terminals.isEmpty())
             add(placement.bind(DirectoryTerminalHistory, JAction(stringResource(R.string.agents_worktree_retry), onClick = retry)))
