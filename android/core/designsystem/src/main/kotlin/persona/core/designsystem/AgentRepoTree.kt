@@ -183,6 +183,8 @@ fun AgentWorktreeLine(
     onLongClick: (() -> Unit)? = null,
     actionsLabel: String? = null,
     empty: Boolean = false,
+    emptyLabel: String? = null,
+    onOpenEmpty: (() -> Unit)? = null,
 ) {
     val palette = PersonaTheme.palette
     val type = PersonaTheme.type
@@ -193,10 +195,11 @@ fun AgentWorktreeLine(
     val pinnedText = stringResource(R.string.designsystem_project_pinned)
     val foldState = stringResource(if (folded) R.string.designsystem_folded else R.string.designsystem_expanded)
     val separator = stringResource(R.string.designsystem_separator)
-    val count = if (empty) stringResource(R.string.designsystem_worktree_empty) else tally
+    val count = if (empty) emptyLabel ?: stringResource(R.string.designsystem_worktree_empty) else tally
     val stackDetails = LocalDensity.current.fontScale >= 1.3f || (main && (branch != null || detached || empty))
     RepoTreeLine(
-        level = level, onClick = if (empty) onLongClick else onToggle, onClickLabel = actionsLabel.takeIf { empty },
+        level = level, onClick = if (empty) onOpenEmpty ?: onLongClick else onToggle,
+        onClickLabel = if (empty && onOpenEmpty != null) emptyLabel else actionsLabel.takeIf { empty },
         onLongClick = onLongClick, onLongClickLabel = actionsLabel, modifier = modifier,
         spoken = {
             contentDescription = listOfNotNull(kind, name, primary.takeIf { main }, branch ?: detachedText.takeIf { detached },
@@ -230,7 +233,22 @@ fun AgentWorktreeLine(
         }
         if (pinned) JIcon(PersonaIcons.pinned, null, size = TreeWorktreeMark, tint = palette.detailInk)
         if (!empty) FoldChevron(folded)
+        else if (onOpenEmpty != null) JIcon(PersonaIcons.disclosure, null, size = TreeChevron, tint = palette.ink3)
         else if (onLongClick != null) JIcon(PersonaIcons.moreMenu, null, size = TreeChevron, tint = palette.detailInk)
+    }
+}
+
+/** A direct terminal inside an expanded folder that also contains other folders. */
+@Composable
+fun AgentRepoTerminalLine(label: String, level: Int, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val ink = PersonaTheme.palette.ink2
+    RepoTreeLine(
+        level = level, onClick = onClick, modifier = modifier, spoken = { contentDescription = label },
+        mark = { JIcon(PersonaIcons.terminal, null, size = TreeWorktreeMark, tint = ink) },
+    ) {
+        Text(label, style = PersonaTheme.type.caption, color = ink, maxLines = 1,
+            overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+        JIcon(PersonaIcons.disclosure, null, size = TreeChevron, tint = ink)
     }
 }
 

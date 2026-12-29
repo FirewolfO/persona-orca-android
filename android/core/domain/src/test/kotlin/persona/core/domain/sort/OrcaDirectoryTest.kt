@@ -64,4 +64,18 @@ class OrcaDirectoryTest {
         assertNull(groups.single { unrelated in it.rows }.worktree)
         assertEquals("Draft", groups.single { agent in it.rows }.title.shown)
     }
+
+    @Test fun idleSessionsStayVisibleBesideBusyOnesAndRespectExplicitFoldsAndFilters() {
+        val idle = agent.copy(session = agent.session.copy(sessionId = "quiet", state = "idle", status = "done"))
+        fun draft(rows: List<AgentSession>, options: AgentListSettings = settings) =
+            buildAgentList(rows, listOf(computer), settings = options).groups.single { it.title.shown == "Draft" }
+        val alone = draft(listOf(idle))
+        assertEquals(listOf(idle.id), alone.visibleRows.map { it.id })
+        assertNull(alone.idleFold)
+        val both = listOf(idle, agent)
+        assertEquals(both.map { it.id }.toSet(), draft(both).visibleRows.map { it.id }.toSet())
+        assertNull(draft(both).idleFold)
+        assertTrue(draft(both, settings.copy(folded = setOf(alone.id))).visibleRows.isEmpty())
+        assertEquals(listOf(agent.id), draft(both, settings.copy(quick = AgentQuickFilter.Working)).visibleRows.map { it.id })
+    }
 }

@@ -108,6 +108,12 @@
     <string name="agents_menu_collapse_all">Collapse all</string>
     <string name="agents_menu_expand_all">Expand all</string>
     <string name="agents_menu_machines">Machine monitor</string>
+    <string name="agents_orca_reading">Loading terminals…</string>
+    <string name="agents_orca_details">View folder</string>
+    <string name="agents_orca_terminals">%1$d terminals</string>
+    <string name="agents_orca_failed">Could not load terminals. Try again.</string>
+    <string name="agents_orca_unavailable">Terminal access is unavailable. Check the computer connection and device permissions.</string>
+    <string name="agents_orca_empty">This folder has no open terminals.</string>
     <string name="agents_menu_terminals">Tabs</string>
     <string name="agents_menu_note">Pins and mutes sync to the Persona server; read marks only affect this device.</string>
     <string name="agents_filter_all">All</string>

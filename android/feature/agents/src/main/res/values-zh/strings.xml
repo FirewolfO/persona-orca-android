@@ -93,6 +93,12 @@
     <string name="agents_menu_collapse_all">全部折叠</string>
     <string name="agents_menu_expand_all">全部展开</string>
     <string name="agents_menu_machines">机器监控</string>
+    <string name="agents_orca_reading">正在读取终端…</string>
+    <string name="agents_orca_details">查看目录</string>
+    <string name="agents_orca_terminals">%1$d 个终端</string>
+    <string name="agents_orca_failed">读取终端失败，请重试。</string>
+    <string name="agents_orca_unavailable">暂时无法访问终端，请检查电脑连接和设备权限。</string>
+    <string name="agents_orca_empty">这个目录没有打开的终端。</string>
     <string name="agents_menu_terminals">标签页</string>
     <string name="agents_menu_note">置顶和屏蔽同步到 Persona 服务器；已读仅影响本机列表</string>
     <string name="agents_filter_all">全部</string>

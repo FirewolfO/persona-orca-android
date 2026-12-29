@@ -59,7 +59,7 @@ fun worktreeLine(tree: AgentWorktree, quiet: Boolean, agents: Int, online: Boole
     pinned = tree.pin != null,
     directoryDepth = tree.directoryDepth,
     directoryParent = tree.directoryDepth > 0 && tree.hasChildren,
-    emptyDirectory = tree.workspace?.takeIf { tree.directoryDepth > 0 && !tree.hasChildren && tree.members.isEmpty() },
+    emptyDirectory = tree.workspace?.takeIf { tree.directoryDepth > 0 && tree.members.isEmpty() },
     emptyPin = tree.workspace?.takeIf { tree.members.isEmpty() && it.isPinnedOrcaWorktree },
     emptyGrouped = tree.workspace?.takeIf { tree.members.isEmpty() && it.isGroupedOrcaWorktree && !it.isPinnedOrcaWorktree },
 )

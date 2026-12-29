@@ -816,6 +816,7 @@ internal fun PersonaShell(session: ShellSession, openNavigation: MutableState<((
         persona.core.moduleapi.LocalModuleSettingsPages provides moduleSettingsPages,
         persona.core.moduleapi.LocalModulePlaces provides modulePlaces,
         LocalWindowLayout provides windowLayout,
+        persona.feature.agents.LocalOrcaTerminalPanes provides shell.terminalPanes?.takeIf { session.demo == null },
         persona.core.moduleapi.LocalUIPlacementState provides services.uiPlacements?.state) {
     ShellLinkHost(
         session = session,

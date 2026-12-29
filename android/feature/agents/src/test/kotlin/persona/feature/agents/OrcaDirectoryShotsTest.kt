@@ -16,6 +16,12 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.onNodeWithText
+import org.junit.Assert.assertEquals
+import persona.core.contracts.api.PaneHost
+import persona.core.contracts.api.PaneItem
+import persona.core.contracts.api.PaneSpace
+import persona.core.contracts.api.PanesResponse
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import java.io.File
 import org.junit.Assert.assertTrue
@@ -34,6 +40,32 @@ import persona.core.domain.sort.*
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class OrcaDirectoryShotsTest {
     @get:Rule val rule = createComposeRule()
+
+    @Test fun emptyLeavesOpenTheExactTerminalOrOfferAChoice() {
+        val folder = AgentWorkspace(machineId = "desk", source = "orca", sourceId = "draft", index = 1, cwd = "/books", title = "Draft")
+        val list = buildAgentList(emptyList(), listOf(Machine("desk", online = true, engine = "orca")),
+            settings = AgentListSettings(workspaces = listOf(folder)))
+        val leaf = list.groups.single { it.worktree != null }
+        val pane = PaneItem("orca:p", workspaceId = "draft", title = "First", foreground = "editor")
+        var items by mutableStateOf(listOf(pane))
+        val opened = mutableListOf<String>()
+        rule.setContent {
+            PersonaTheme(style = AppStyle.Glass, darkTheme = false, reduceMotion = true) {
+                val host = PaneHost("orca", workspaces = listOf(PaneSpace("draft", cwd = "/books")), panes = items)
+                val read = OrcaPaneRead.Loaded(OrcaPaneIndex("desk", PanesResponse(listOf(host))))
+                OrcaDirectoryLine(leaf, "Draft", RepoCardSlot(true, true, 1), false, null, OrcaPaneAccess(read),
+                    toggle = { error("A leaf has no children") }, longClick = null, open = { opened += it.sessionId })
+            }
+        }
+        rule.onNodeWithContentDescription("Draft", substring = true).performClick()
+        rule.runOnIdle {
+            assertEquals(listOf("pane:orca:p"), opened)
+            items = listOf(pane, pane.copy(pane = "orca:q", title = "Second"))
+        }
+        rule.onNodeWithContentDescription("Draft", substring = true).performClick()
+        rule.onNodeWithText("2. Second").performClick()
+        rule.runOnIdle { assertEquals(listOf("pane:orca:p", "pane:orca:q"), opened) }
+    }
 
     @Test fun emptyBranchesExpandAndFoldOnAndroid17() {
         val base = AgentWorkspace(machineId = "desk", source = "orca", cwd = "/books", projectName = "Books")

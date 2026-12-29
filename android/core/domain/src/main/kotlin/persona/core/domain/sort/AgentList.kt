@@ -496,16 +496,17 @@ fun buildFlatAgentList(
                         tree: AgentWorktree? = null, online: Boolean = true): AgentListGroup {
                 val nativePinned = tree?.pin != null
                 val carriesWorkspace = level == RepoLevel.Repository && tree?.workspace?.source == "herdr"
-                val isQuiet = !nativePinned && !carriesWorkspace && (tree?.directoryDepth ?: 0) == 0 && quiet(members)
+                val directoryRow = (tree?.directoryDepth ?: 0) > 0
+                val isQuiet = !nativePinned && !carriesWorkspace && !directoryRow && quiet(members)
                 val rows = ordered(members)
                 val folded = if (isQuiet) id !in settings.expandedQuiet && settings.query.isEmpty() else id in settings.folded
                 val visible = when {
                     folded || machineFolded -> emptyList()
-                    isQuiet || nativePinned || quick || showIdle(id) -> rows
+                    directoryRow || isQuiet || nativePinned || quick || showIdle(id) -> rows
                     else -> rows.filter(::stays)
                 }
-                // Its idle agents behind one line, as iOS's `agentRows`; a search shows them with no line.
-                val idle = if (isQuiet || nativePinned || quick || settings.query.isNotEmpty()) emptyList() else rows.filterNot(::stays)
+                // Orca has its own folder disclosure. Avoid a second fold for its idle sessions.
+                val idle = if (directoryRow || isQuiet || nativePinned || quick || settings.query.isNotEmpty()) emptyList() else rows.filterNot(::stays)
                 return AgentListGroup(id, title, rows, visible, folded, if (isQuiet) "quiet" else null, stateCounts(rows), repo = level, under = under,
                     worktree = tree?.let { worktreeLine(it, isQuiet, rows.count { row -> !row.isNestedSubtask && row.seenPlace == null }, online) },
                     idleFold = idle.takeIf { it.isNotEmpty() }?.let { IdleFold(it, open = id in settings.expandedIdle) },

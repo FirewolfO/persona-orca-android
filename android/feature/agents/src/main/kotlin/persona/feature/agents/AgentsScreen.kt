@@ -495,6 +495,10 @@ internal fun AgentsScreen(
     }
     val selectedEntry = treeSelection.takeIf { sidebar != null }
     val repoSlots = AgentRepoSlots(tree, repoTree)
+    val terminalMachines = remember(page.machines, groups, connection) {
+        page.machines.filter { it.online && groups.stateFor(it.id, connection) == ConnectionState.Online }.map { it.id }.toSet()
+    }
+    val orcaPanes = rememberOrcaPanes(page, terminalPanes && repoTree, terminalMachines)
 
     val working = page.list.counts[AgentQuickFilter.Working] ?: 0
     val unread = page.list.counts[AgentQuickFilter.Unread] ?: 0
@@ -763,12 +767,11 @@ internal fun AgentsScreen(
                             val hasWorktreeActions = worktree?.let { (owner, target) -> owner.offersMenu(target, worktreePlacement) } == true
                             if (sheet && hasWorktreeActions && worktree != null)
                                 WorktreeMenuSheet(worktree.first, worktree.second, groupTitle) { sheet = false }
-                            AgentWorktreeLine(groupTitle, main = group.repo == RepoLevel.MainCheckout, folded = group.folded,
-                                onToggle = { model.fold(group) }, modifier = Modifier.repoCard(slot.first, slot.last), level = slot.level,
-                                branch = line?.branch, detached = line?.detached == true, tally = line?.tally?.label(),
-                                quiet = entry.quiet, offline = line?.offline == true, pinned = line?.pinned == true,
-                                onLongClick = if (hasWorktreeActions) ({ sheet = true }) else null,
-                                empty = line?.emptyWorkspace != null, actionsLabel = stringResource(R.string.agents_worktree_actions))
+                            val folder = line?.emptyDirectory
+                            val panes = folder?.takeIf { !it.hiddenByDirectory || page.includeHidden }?.let { orcaPanes[it.machineId] }
+                            OrcaDirectoryLine(group, groupTitle, slot, entry.quiet, line?.tally?.label(), panes,
+                                toggle = { model.fold(group) }, longClick = if (hasWorktreeActions) ({ sheet = true }) else null,
+                                open = { navigator.navigate(it) })
                         } else if (entry.space) {
                             AgentsSpaceGroupHeader(
                                 entry = entry,
