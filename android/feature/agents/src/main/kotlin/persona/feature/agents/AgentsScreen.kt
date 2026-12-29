@@ -498,7 +498,7 @@ internal fun AgentsScreen(
     val terminalMachines = remember(page.machines, groups, connection) {
         page.machines.filter { it.online && groups.stateFor(it.id, connection) == ConnectionState.Online }.map { it.id }.toSet()
     }
-    val orcaPanes = rememberOrcaPanes(page, terminalPanes && repoTree, terminalMachines)
+    val orcaPanes = rememberOrcaPanes(page, terminalPanes && repoTree && directory.shown(DirectoryTerminalHistory), terminalMachines)
 
     val working = page.list.counts[AgentQuickFilter.Working] ?: 0
     val unread = page.list.counts[AgentQuickFilter.Unread] ?: 0

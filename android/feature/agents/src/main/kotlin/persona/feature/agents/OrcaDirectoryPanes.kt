@@ -13,6 +13,7 @@ import persona.core.designsystem.*
 import persona.core.designsystem.icons.PersonaIcons
 import persona.core.domain.sort.*
 import persona.core.moduleapi.SecondaryAction.DirectoryGroupActions
+import persona.core.moduleapi.SecondaryAction.DirectoryTerminalHistory
 import persona.core.moduleapi.SecondaryPlacementRegion
 import persona.core.moduleapi.rememberSecondaryPlacement
 import persona.core.navigation.TerminalRoute
@@ -139,7 +140,7 @@ internal fun OrcaDirectoryLine(
 @Composable
 private fun OrcaTerminalSheet(
     folder: AgentWorkspace, title: String, read: OrcaPaneRead, terminals: List<OrcaTerminal>,
-    retry: (() -> Unit)?, dismiss: () -> Unit, open: (TerminalRoute) -> Unit,
+    retry: (() -> Unit)?, dismiss: () -> Unit, select: (TerminalRoute) -> Unit,
 ) {
     val note = when (read) {
         OrcaPaneRead.Loading -> stringResource(R.string.agents_orca_reading)
@@ -148,16 +149,16 @@ private fun OrcaTerminalSheet(
         is OrcaPaneRead.Loaded -> if (terminals.isEmpty()) stringResource(R.string.agents_orca_empty) else null
     }
     val terminal = stringResource(R.string.agents_source_terminal)
-    val actions = terminals.mapIndexed { i, tab ->
-        val label = tab.label.ifBlank { tab.program.ifBlank { terminal } }
-        JAction("${i + 1}. $label", PersonaIcons.terminal, subtitle = tab.program.takeIf { it.isNotBlank() && it != label }) {
-            dismiss()
-            open(tab.route)
-        }
-    }.toMutableList()
-    if (retry != null && read != OrcaPaneRead.Loading && terminals.isEmpty())
-        actions.add(JAction(stringResource(R.string.agents_worktree_retry), onClick = retry))
     val placement = rememberSecondaryPlacement(SecondaryPlacementRegion.AgentsDirectory)
-    if (placement.shown(DirectoryGroupActions)) workspaceCopyPathAction(folder)?.let { actions.add(it) }
+    val actions = placement.menu(buildList {
+        terminals.forEachIndexed { i, tab ->
+            val label = tab.label.ifBlank { tab.program.ifBlank { terminal } }
+            val text = listOf(label, tab.program).filter(String::isNotBlank).distinct().joinToString(" · ")
+            add(placement.bind(DirectoryTerminalHistory, JAction("${i + 1}. $text", PersonaIcons.terminal) { select(tab.route) }))
+        }
+        if (retry != null && read != OrcaPaneRead.Loading && terminals.isEmpty())
+            add(placement.bind(DirectoryTerminalHistory, JAction(stringResource(R.string.agents_worktree_retry), onClick = retry)))
+        workspaceCopyPathAction(folder)?.let { add(placement.bind(DirectoryGroupActions, it)) }
+    })
     JActionSheet(actions, dismiss, title = title, note = listOfNotNull(folder.cwd, note).joinToString("\n"))
 }

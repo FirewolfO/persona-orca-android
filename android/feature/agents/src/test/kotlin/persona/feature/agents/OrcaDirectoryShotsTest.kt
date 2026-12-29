@@ -63,7 +63,7 @@ class OrcaDirectoryShotsTest {
             items = listOf(pane, pane.copy(pane = "orca:q", title = "Second"))
         }
         rule.onNodeWithContentDescription("Draft", substring = true).performClick()
-        rule.onNodeWithText("2. Second").performClick()
+        rule.onNodeWithText("2. Second", substring = true).performClick()
         rule.runOnIdle { assertEquals(listOf("pane:orca:p", "pane:orca:q"), opened) }
     }
 
