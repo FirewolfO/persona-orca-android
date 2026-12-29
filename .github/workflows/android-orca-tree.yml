@@ -26,11 +26,6 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-          sparse-checkout: |
-            android
-            native
-            spec
-            scripts
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -40,6 +35,8 @@ jobs:
           test -f "$ANDROID_HOME/platforms/android-37.0/android.jar"
           test -x "$ANDROID_HOME/build-tools/37.0.0/aapt"
           test -f "$ANDROID_HOME/ndk/29.0.14206865/source.properties"
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/29.0.14206865" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK_ROOT=$ANDROID_HOME/ndk/29.0.14206865" >> "$GITHUB_ENV"
           rustup toolchain install 1.98.0 --profile minimal --target aarch64-linux-android
       - name: Check the directory and build a separate arm64 app
         working-directory: android
@@ -52,10 +49,15 @@ jobs:
             --tests '*AgentsWorkspaceCatalogTest' --tests '*OrcaDirectoryShotsTest' \
             :app:moduleGuard :app:assembleDebug
       - name: Verify package and signature
+        id: package
+        if: "!cancelled() && hashFiles('android/app/build/outputs/apk/debug/app-debug.apk') != ''"
         working-directory: android/app/build/outputs/apk/debug
         run: |
           tools="$ANDROID_HOME/build-tools/37.0.0"
           "$tools/apksigner" verify app-debug.apk
+          for schema in stream view protocol workspace; do
+            unzip -tq app-debug.apk "extension-schema/$schema.schema.json"
+          done
           "$tools/aapt" dump badging app-debug.apk > badging.txt
           grep "package: name='io.github.persona.orcatree'" badging.txt
           grep "targetSdkVersion:'37'" badging.txt
@@ -63,6 +65,7 @@ jobs:
           mv app-debug.apk Persona-Orca-arm64.apk
           sha256sum Persona-Orca-arm64.apk | tee SHA256SUMS
       - uses: actions/upload-artifact@v4
+        if: "!cancelled() && steps.package.outcome == 'success'"
         with:
           name: Persona-Orca-arm64
           path: |
