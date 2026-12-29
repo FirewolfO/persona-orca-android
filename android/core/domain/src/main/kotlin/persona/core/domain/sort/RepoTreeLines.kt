@@ -28,8 +28,12 @@ data class WorktreeLine(
     val emptyPin: AgentWorkspace? = null,
     /** Grouped Git worktrees can also be reached without a session or pin. */
     val emptyGrouped: AgentWorkspace? = null,
+    val directoryDepth: Int = 0,
+    val emptyDirectory: AgentWorkspace? = null,
+    val directoryParent: Boolean = false,
 ) {
-    val emptyWorkspace: AgentWorkspace? get() = emptyPin ?: emptyGrouped
+    /** A parent with no sessions still has a disclosure button, even when pinned. */
+    val emptyWorkspace: AgentWorkspace? get() = if (directoryParent) null else emptyPin ?: emptyGrouped ?: emptyDirectory
 }
 
 /** The end of a working tree's line: "Idle" while nothing goes on in it, else "N agents". */
@@ -53,6 +57,9 @@ fun worktreeLine(tree: AgentWorktree, quiet: Boolean, agents: Int, online: Boole
     },
     offline = !online || tree.workspace?.online == false || tree.workspace?.available == false,
     pinned = tree.pin != null,
+    directoryDepth = tree.directoryDepth,
+    directoryParent = tree.directoryDepth > 0 && tree.hasChildren,
+    emptyDirectory = tree.workspace?.takeIf { tree.directoryDepth > 0 && !tree.hasChildren && tree.members.isEmpty() },
     emptyPin = tree.workspace?.takeIf { tree.members.isEmpty() && it.isPinnedOrcaWorktree },
     emptyGrouped = tree.workspace?.takeIf { tree.members.isEmpty() && it.isGroupedOrcaWorktree && !it.isPinnedOrcaWorktree },
 )

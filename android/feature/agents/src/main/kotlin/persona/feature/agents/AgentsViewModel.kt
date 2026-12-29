@@ -518,7 +518,7 @@ internal class AgentsViewModel(
                 workspaces = workspaces.filter { it.machineId in admittedMachines && (showHidden || !it.hiddenByDirectory) },
                 spaceOrder = pagination.spaceOrder)
             // A paged search already matched the words on the hub, including matches outside the truncated row summary.
-            val projection = if (pagination.paged) requested.copy(query = AgentQuery.parse(requested.query).conditions) else requested
+            val projection = if (pagination.paged) requested.copy(query = AgentQuery.parse(requested.query).conditions, workspaceQuery = requested.query) else requested
             val all = scopedAgentList(rows, knownMachines, prefs, projection.copy(quick = AgentQuickFilter.All, kept = emptySet(), coveredBotHomes = allCovered, allCoveredBotHomes = allCovered),
                 todos, directions = directions, now = now)
             val hidden = group?.let { prefs.hiddenBotmuxHubs.intersect(setOf(it.namespace)) } ?: prefs.hiddenBotmuxHubs

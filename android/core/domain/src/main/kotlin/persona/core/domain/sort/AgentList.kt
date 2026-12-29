@@ -72,6 +72,8 @@ data class AgentListSettings(
      */
     val coveredBotHomes: Set<SessionKey> = emptySet(),
     val allCoveredBotHomes: Set<SessionKey> = coveredBotHomes,
+    /** Original search words when the hub already matched the paged sessions. */
+    val workspaceQuery: String? = null,
 ) {
     fun hidesAgentIntroducedUnread(session: persona.core.contracts.Session): Boolean =
         !revealAgentIntroducedUnread && (hideAgentIntroducedUnread ||
@@ -85,8 +87,11 @@ data class AgentListSettings(
     fun nativePinned(s: persona.core.contracts.Session): Boolean = grouping == AgentGrouping.Repo &&
         !s.archived && s.repoWorkspaceKey() in nativePinnedWorkspaces
 
+    internal val orcaDirectory by lazy {
+        if (grouping == AgentGrouping.Repo) workspaces.orcaDirectoryRows() else emptyList()
+    }
     private val groupedWorkspaces by lazy {
-        workspaces.filter { it.groupedProject != null }.associateBy { it.repoWorkspaceKey }
+        (workspaces.filter { it.groupedProject != null } + orcaDirectory).associateBy { it.repoWorkspaceKey }
     }
 
     internal fun groupedWorkspace(session: persona.core.contracts.Session): AgentWorkspace? =
@@ -491,7 +496,7 @@ fun buildFlatAgentList(
                         tree: AgentWorktree? = null, online: Boolean = true): AgentListGroup {
                 val nativePinned = tree?.pin != null
                 val carriesWorkspace = level == RepoLevel.Repository && tree?.workspace?.source == "herdr"
-                val isQuiet = !nativePinned && !carriesWorkspace && quiet(members)
+                val isQuiet = !nativePinned && !carriesWorkspace && (tree?.directoryDepth ?: 0) == 0 && quiet(members)
                 val rows = ordered(members)
                 val folded = if (isQuiet) id !in settings.expandedQuiet && settings.query.isEmpty() else id in settings.folded
                 val visible = when {
@@ -508,27 +513,31 @@ fun buildFlatAgentList(
                     workspace = tree?.workspace?.takeIf { carriesWorkspace })
             }
             val shownWorkspaces = live.mapNotNull { it.session.repoWorkspaceKey() }.toSet()
-            val catalogRows = settings.workspaces.filter { w ->
+            val directory = settings.orcaDirectoryFor(shownWorkspaces)
+            val inDirectory = settings.orcaDirectory.mapTo(mutableSetOf()) { it.repoWorkspaceKey }
+            val legacy = settings.workspaces.filterNot { it.repoWorkspaceKey in inDirectory }
+            val catalogRows = legacy.filter { w ->
                 (w.inRepositoryCatalog || w.isPinnedOrcaWorktree) && (settings.machineFilter.isEmpty() || w.machineId == settings.machineFilter) &&
                     ((!quick && settings.query.isEmpty()) || w.repoWorkspaceKey in shownWorkspaces)
             }
             // A project search can also find an empty tree. A quick filter still requires a matching session.
-            val grouped = settings.workspaces.filter { w ->
+            val grouped = legacy.filter { w ->
                 w.isGroupedOrcaWorktree && (settings.machineFilter.isEmpty() || w.machineId == settings.machineFilter) &&
                     ((!quick && (query == null || query.matchesWorkspace(w))) || w.repoWorkspaceKey in shownWorkspaces)
             }
             val catalog = if (grouped.isEmpty()) catalogRows else (catalogRows + grouped).distinctBy { it.repoWorkspaceKey }
             val knownRows = roots.filter { !it.session.assistant && !it.session.archived && !it.session.isCoveredBotHome(settings.coveredBotHomes) }
                 .groupBy { it.session.machineId }
-            val known = machines + (live.map { it.session.machineId } + catalog.map { it.machineId }).distinct()
+            val known = machines + (live.map { it.session.machineId } + catalog.map { it.machineId } + directory.map { it.machineId }).distinct()
                 .filter { id -> machines.none { it.id == id } }.map { Machine(it, "") }
             val machineGroups = known.sortedBy { !it.online }.mapNotNull { machine ->
                 val members = live.filter { it.session.machineId == machine.id }
                 val workspaces = catalog.filter { it.machineId == machine.id }
-                if (members.isEmpty() && workspaces.isEmpty()) return@mapNotNull null
+                val sidebar = directory.filter { it.machineId == machine.id }
+                if (members.isEmpty() && workspaces.isEmpty() && sidebar.isEmpty()) return@mapNotNull null
                 val machineFolded = "machine/${machine.id}" in settings.folded
                 // "Recently updated": the busy repositories by their latest agent (iOS `RepoTree` under `AgentSort.updated`).
-                val sorted = agentRepos(members, workspaces, mapOf(machine.id to machine.home), knownRows[machine.id].orEmpty()).let { all ->
+                val sorted = agentRepos(members, workspaces, mapOf(machine.id to machine.home), knownRows[machine.id].orEmpty(), sidebar).let { all ->
                     if (latest) all.sortedWith(compareBy(PinsFirst) { it: AgentRepo -> it.pin }.thenBy { quiet(it.members) }
                         .thenByDescending { repo -> repo.members.mapNotNull { it.sortDate }.maxOrNull() }.thenBy { it.id })
                     else all.sortedWith(compareBy(PinsFirst) { it: AgentRepo -> it.pin }.thenBy { quiet(it.members) })
@@ -542,7 +551,7 @@ fun buildFlatAgentList(
                         .distinctBy { it.groupedProject }.singleOrNull()
                 }
                 fun idleHeading(repo: AgentRepo): Boolean = repo.pin == null && quiet(repo.members) && repo.worktrees.none {
-                    it.workspace?.source == "herdr" || it.members.isEmpty() && it.workspace?.isGroupedOrcaWorktree == true
+                    it.directoryDepth > 0 || it.workspace?.source == "herdr" || it.members.isEmpty() && it.workspace?.isGroupedOrcaWorktree == true
                 }
                 val repos = if (projects.values.none { it != null }) sorted else {
                     val (pinnedRepos, rest) = sorted.partition { it.pin != null }
@@ -555,7 +564,11 @@ fun buildFlatAgentList(
                     // its main checkout is drawn as one level but keeps the checkout's id, so a session opened under a quick
                     // filter stays in the same group when a second working tree appears or goes (retainOpenedRows).
                     val project = projects[repo.id]
-                    val name = if (project?.workspaceKind == "git") project.projectName else project?.title
+                    val name = when {
+                        repo.worktrees.any { it.directoryDepth > 0 } -> repo.name
+                        project?.workspaceKind == "git" -> project.projectName
+                        else -> project?.title
+                    }
                     val title = repoTitle(name?.takeIf(String::isNotBlank) ?: repo.name)
                     val placement = project?.groupedProject
                     if (repo.flat) {

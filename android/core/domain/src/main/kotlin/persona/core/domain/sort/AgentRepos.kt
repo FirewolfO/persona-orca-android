@@ -58,6 +58,8 @@ data class AgentWorktree(
     /** Its native pin (its [workspace]'s, or Orca's for the worktree at its path, #19323), independent of Persona's pins. */
     val pin: NativePin? = null,
     val hasChildren: Boolean = false,
+    /** One for a sidebar root, one more per parent. Zero keeps ordinary Git placement. */
+    val directoryDepth: Int = 0,
 )
 
 /** One repository on one computer: native pinned workspaces first, then the main checkout and names. */
@@ -195,10 +197,11 @@ fun agentRepos(
     workspaces: List<AgentWorkspace> = emptyList(),
     homes: Map<String, String?> = emptyMap(),
     knownRows: List<AgentSession> = rows,
+    directory: List<AgentWorkspace> = emptyList(),
 ): List<AgentRepo> {
     val catalog = workspaces.filter { it.inRepositoryCatalog && it.machineId.isNotEmpty() && it.sourceId.isNotEmpty() }
         .distinctBy { it.repoWorkspaceKey }
-    val byID = catalog.associateBy { it.repoWorkspaceKey }
+    val byID = (catalog + directory).associateBy { it.repoWorkspaceKey }
     val assigned = rows.groupBy { it.session.repoWorkspaceKey()?.let(byID::get) }
     val visible = catalog.filter { assigned[it].orEmpty().isNotEmpty() || it.nativePin != null }
     // Paseo project keys own their workspaces even if several projects use the same folder.
@@ -240,7 +243,8 @@ fun agentRepos(
     }
     val orcaPins = workspaces.filter { it.isPinnedOrcaWorktree }.distinctBy { it.repoWorkspaceKey }
     val grouped = workspaces.filter { it.isGroupedOrcaWorktree && !it.isPinnedOrcaWorktree }.distinctBy { it.repoWorkspaceKey }
-    val projected = (inferredAgentRepos(assigned[null].orEmpty(), homes, orcaPins + grouped) + paseo + herdr)
+    val projected = (inferredAgentRepos(assigned[null].orEmpty(), homes, orcaPins + grouped) + paseo + herdr +
+        orcaDirectoryRepos(directory, assigned))
         .groupBy { it.id }.values.map { same ->
             val heading = same.firstOrNull { it.worktrees.any { tree -> tree.workspace?.inRepositoryCatalog == true } } ?: same.first()
             if (same.size == 1) heading else heading.copy(

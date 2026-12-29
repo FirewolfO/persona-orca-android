@@ -97,7 +97,7 @@ internal fun landCritical(held: AgentsPageState, latest: AgentsPageState): Agent
     }
     fun List<AgentSession>.landed() = mapNotNull { if (it.session.key in gone) null else it.landed() }
     val landedGroups = held.list.groups.map { it.copy(rows = it.rows.landed(), visibleRows = it.visibleRows.landed()) }
-    val groups = landedGroups.filter { group -> group.rows.isNotEmpty() || landedGroups.any { it.under == group.id && it.rows.isNotEmpty() } }
+    val groups = landedGroups.withReachableHeadings()
     return held.copy(
         sessions = held.sessions.mapNotNull { old ->
             if (old.key in gone) null

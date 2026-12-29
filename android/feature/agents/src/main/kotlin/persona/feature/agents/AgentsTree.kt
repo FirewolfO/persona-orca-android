@@ -199,7 +199,12 @@ internal fun agentTreeEntries(
         // The idle repositories come last, under their heading.
         val firstIdle = if (idleRepos) groups.indexOfFirst { it.isIdleRepository } else -1
         var current: WorkspaceProject.Group? = null
+        var collapsedAt = Int.MAX_VALUE
         groups.forEachIndexed { index, it ->
+            // Sidebar rows are in pre-order. Keep the repository as their common owner for counts and actions.
+            val level = it.worktree?.directoryDepth ?: 0
+            if (level > collapsedAt) return@forEachIndexed
+            collapsedAt = if (level > 0 && it.folded) level else Int.MAX_VALUE
             // A working tree sits in its repository, gone while the repository is folded.
             if (it.under != null && byId[it.under]?.folded != false) return@forEachIndexed
             if (index == firstIdle) {
@@ -209,7 +214,7 @@ internal fun agentTreeEntries(
             val top = it.under == null && !it.id.startsWith("history/")
             val starts = top && it.workspaceProject?.group != current
             if (top) current = it.workspaceProject?.group
-            group(it, space = true, depth = (if (headed) 1 else 0) + (if (it.under != null) 1 else 0),
+            group(it, space = true, depth = (if (headed) 1 else 0) + (if (it.under != null) level.coerceIn(1, 5) else 0),
                 first = index == 0, startsProjectGroup = starts)
         }
     }
@@ -273,6 +278,9 @@ internal fun repoCardSlots(entries: List<AgentTreeEntry>): Map<String, RepoCardS
             first = !joins
             base = entry.treeDepth
             holdsRows = group.rows.isNotEmpty()
+        } else if (group != null && repo != null) {
+            // A session in the sidebar sits one step below the workspace that owns it.
+            holdsRows = (group.worktree?.directoryDepth ?: 0) > 0
         } else if (entry is TreeMachineEntry || entry is TreeGroupEntry && repo == null) {
             close()
             idleCard = false

@@ -141,6 +141,6 @@ private fun AgentWorkspace.matchesName(term: String): Boolean = matchesProject(t
 
 /** Session-only conditions cannot match a workspace with no sessions. */
 internal fun AgentQuery.matchesWorkspace(row: AgentWorkspace): Boolean =
-    conditions.isEmpty() && terms.isNotEmpty() && row.groupedProject != null && terms.all {
+    conditions.isEmpty() && terms.isNotEmpty() && terms.all {
         row.matchesName(it) || row.cwd.contains(it, ignoreCase = true) || row.branch?.contains(it, ignoreCase = true) == true
     }

@@ -615,6 +615,12 @@ internal fun openedRowsOfTheirOwn(previous: AgentListResult?, kept: Set<String>)
     if (previous == null || kept.isEmpty()) emptySet()
     else previous.groups.flatMapTo(HashSet()) { group -> group.rows.mapNotNull { row -> row.id.takeIf { it in kept } } }
 
+/** A directory still owns its empty leaves and its ancestors when the live session list changes. */
+internal fun List<AgentListGroup>.withReachableHeadings(): List<AgentListGroup> {
+    val owners = filter { it.rows.isNotEmpty() || (it.worktree?.directoryDepth ?: 0) > 0 }.mapNotNullTo(mutableSetOf()) { it.under }
+    return filter { it.rows.isNotEmpty() || (it.worktree?.directoryDepth ?: 0) > 0 || it.id in owners }
+}
+
 /** Keep opened rows in their old group and slot while the quick filter remains selected. */
 internal fun retainOpenedRows(
     current: AgentListResult,
@@ -652,7 +658,7 @@ internal fun retainOpenedRows(
         if (index >= 0) groups[index] = restored else groups.add(groupIndex.coerceAtMost(groups.size), restored)
     }
     // A repository with working trees holds no rows itself; it stays while a tree under it does.
-    return current.copy(groups = groups.filter { group -> group.rows.isNotEmpty() || groups.any { it.under == group.id && it.rows.isNotEmpty() } })
+    return current.copy(groups = groups.withReachableHeadings())
 }
 
 internal fun Interaction.quickQuestion(): Question? = questions?.singleOrNull()?.takeIf {

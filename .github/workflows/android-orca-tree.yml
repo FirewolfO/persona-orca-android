@@ -1,0 +1,80 @@
+name: Android Orca directory
+on:
+  push:
+    branches: ['feature/android-orca-tree']
+    paths:
+      - 'android/**'
+      - '.github/workflows/android-orca-tree.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-orca-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  android:
+    if: github.event.repository.fork
+    runs-on: ubuntu-24.04
+    timeout-minutes: 55
+    env:
+      CARGO_BUILD_JOBS: 2
+      PERSONA_BUILD_COMMIT: ${{ github.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            android
+            native
+            spec
+            scripts
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Check preinstalled Android 17 tools
+        run: |
+          test -f "$ANDROID_HOME/platforms/android-37.0/android.jar"
+          test -x "$ANDROID_HOME/build-tools/37.0.0/aapt"
+          test -f "$ANDROID_HOME/ndk/29.0.14206865/source.properties"
+          rustup toolchain install 1.98.0 --profile minimal --target aarch64-linux-android
+      - name: Check the directory and build a separate arm64 app
+        working-directory: android
+        run: |
+          ./gradlew --max-workers=2 --console=plain --continue \
+            -Ppersona.abis=arm64-v8a -PpersonaApplicationId=io.github.persona.orcatree \
+            '-PpersonaAppLabel=Persona Orca' -PpersonaVersionName=0.28.0-orca.1 \
+            :core:domain:test --tests '*OrcaDirectoryTest' --tests '*OrcaWorktreePinsTest' \
+            :feature:agents:testDebugUnitTest --tests '*OrcaDirectoryTreeTest' --tests '*AgentsTreeTest' \
+            --tests '*AgentsWorkspaceCatalogTest' --tests '*OrcaDirectoryShotsTest' \
+            :app:moduleGuard :app:assembleDebug
+      - name: Verify package and signature
+        working-directory: android/app/build/outputs/apk/debug
+        run: |
+          tools="$ANDROID_HOME/build-tools/37.0.0"
+          "$tools/apksigner" verify app-debug.apk
+          "$tools/aapt" dump badging app-debug.apk > badging.txt
+          grep "package: name='io.github.persona.orcatree'" badging.txt
+          grep "targetSdkVersion:'37'" badging.txt
+          grep "native-code:.*arm64-v8a" badging.txt
+          mv app-debug.apk Persona-Orca-arm64.apk
+          sha256sum Persona-Orca-arm64.apk | tee SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Persona-Orca-arm64
+          path: |
+            android/app/build/outputs/apk/debug/Persona-Orca-arm64.apk
+            android/app/build/outputs/apk/debug/SHA256SUMS
+          if-no-files-found: error
+          retention-days: 14
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: directory-tests
+          path: |
+            android/feature/agents/build/orca-directory-shots/
+            android/feature/agents/build/test-results/testDebugUnitTest/*.xml
+          retention-days: 5

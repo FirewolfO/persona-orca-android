@@ -13,6 +13,7 @@ import persona.core.contracts.api.AgentWorkspace
 import persona.core.domain.sort.groupedProject
 import persona.core.domain.sort.inRepositoryCatalog
 import persona.core.domain.sort.isPinnedOrcaWorktree
+import persona.core.domain.sort.orcaDirectoryRows
 
 /**
  * One pairing's read-only repository workspace catalog. An incomplete read keeps the last source state. Beside it, the
@@ -24,13 +25,14 @@ internal class AgentsWorkspaceCatalog {
     val rows = _rows.asStateFlow()
     private val _orcaRows = MutableStateFlow<List<AgentWorkspace>>(emptyList())
     val orcaRows = _orcaRows.asStateFlow()
-    /** Pin visibility is independent of project membership. Only unique identities can supply additional group rows. */
+    /** New hubs supply the full sidebar. Legacy catalogs still supply native pins and project groups. */
     val listed: Flow<List<AgentWorkspace>> = combine(rows, orcaRows) { rows, orca ->
         val pinned = orca.filter { it.isPinnedOrcaWorktree }
         val grouped = orca.groupBy { it.machineId to it.sourceId }.values.mapNotNull { entries ->
             entries.singleOrNull()?.takeIf { !it.isPinnedOrcaWorktree && it.groupedProject != null }
         }
-        rows + pinned + grouped
+        val directory = orca.orcaDirectoryRows()
+        rows + (pinned + grouped + directory).distinctBy { it.machineId to it.sourceId }
     }
     private var generation = 0
     private var scope: String? = null
